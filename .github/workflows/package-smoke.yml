@@ -1,0 +1,23 @@
+name: Public Gallery installation
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/package-smoke.yml'
+      - 'tests/PublicPackage.Tests.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install published package and test
+        shell: pwsh
+        run: ./tests/PublicPackage.Tests.ps1
