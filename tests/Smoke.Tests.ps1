@@ -8,6 +8,7 @@ function Assert([bool]$Condition,[string]$Message) { if (-not $Condition) { thro
 Assert (@(Get-Command -Module SXL).Count -eq 6) 'six exported cmdlets'
 $value = [pscustomobject]@{ name='Alice'; active=$true }
 $encoded = $value | ConvertTo-Sxl -ErrorAction Stop
+Write-Host "Serialized object: $encoded"
 Assert ($encoded -match 'name:Alice') 'serialized object'
 $decoded = $encoded | ConvertFrom-Sxl -ErrorAction Stop
 Assert ($decoded.name -eq 'Alice' -and $decoded.active) 'deserialized object'
