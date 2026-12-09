@@ -52,4 +52,8 @@ CI builds and tests on Windows, Ubuntu and macOS. It uses the pinned immutable [
 ./tests/Smoke.Tests.ps1
 ~~~
 
-Module version 0.1.0, Sxl.Core version 0.1.0 and SXL specification version 0.2 are independent. PowerShell Gallery publication requires a separate release process and owner approval. Licensed under [Apache-2.0](LICENSE).
+Module version 0.1.0, Sxl.Core version 0.1.0 and SXL specification version 0.2 are independent. ## Release process (not enabled yet)
+
+A version tag matching `module/SXL.psd1` (such as `v0.1.0`) triggers `.github/workflows/publish.yml`. It verifies the tag commit belongs to main and runs tests on Windows, Ubuntu and macOS before uploading the Linux-built module for publication. The publish job uses the protected GitHub environment `release` and an Actions secret named `PSGALLERY_API_KEY`. The PowerShell Gallery uses an API key; do not commit it. Configure the environment to allow only protected version tags and require manual approval where possible. Confirm that the `SXL` Gallery package name is available and controlled by the intended publisher before tagging. Do not reuse a published version.
+
+No tag is created and no Gallery publication is attempted by this PR. Gallery publication requires owner approval. Licensed under [Apache-2.0](LICENSE).
