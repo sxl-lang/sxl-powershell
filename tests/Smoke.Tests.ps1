@@ -2,7 +2,9 @@ param([string]$CorpusPath)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path -Parent $PSScriptRoot
-Import-Module (Join-Path $root 'artifacts/SXL/SXL.psd1') -Force -ErrorAction Stop
+$manifestPath = Join-Path $root 'artifacts/SXL/SXL.psd1'
+Test-ModuleManifest -Path $manifestPath -ErrorAction Stop | Out-Null
+Import-Module $manifestPath -Force -ErrorAction Stop
 
 function Assert([bool]$Condition,[string]$Message) { if (-not $Condition) { throw "Assertion failed: $Message" } }
 Assert (@(Get-Command -Module SXL).Count -eq 6) 'six exported cmdlets'
