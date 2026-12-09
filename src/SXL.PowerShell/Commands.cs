@@ -55,7 +55,7 @@ public sealed class TestSxlCommand : PSCmdlet
     }
 }
 
-[Cmdlet(VerbsData.Format,"Sxl")]
+[Cmdlet("Format","Sxl")]
 [OutputType(typeof(string))]
 public sealed class FormatSxlCommand : PSCmdlet
 {
