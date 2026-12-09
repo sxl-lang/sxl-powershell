@@ -2,9 +2,20 @@
 
 [![CI](https://github.com/sxl-lang/sxl-powershell/actions/workflows/ci.yml/badge.svg)](https://github.com/sxl-lang/sxl-powershell/actions/workflows/ci.yml)
 
+[![Gallery version](https://img.shields.io/powershellgallery/v/SXL)](https://www.powershellgallery.com/packages/SXL) [![Gallery downloads](https://img.shields.io/powershellgallery/dt/SXL)](https://www.powershellgallery.com/packages/SXL)
+
 A compiled PowerShell module backed by [Sxl.Core 0.1.0](https://www.nuget.org/packages/Sxl.Core/0.1.0), implementing [SXL core 0.2](https://github.com/sxl-lang/sxl/blob/main/spec/core.md). This adds PowerShell conversion and cmdlets, not a second SXL parser.
 
-**Development preview**: not yet published to PowerShell Gallery. Requires PowerShell 7.4+ and the .NET 8 SDK to build. Windows PowerShell 5.1 is not supported.
+**Published:** [SXL 0.1.0](https://www.powershellgallery.com/packages/SXL/0.1.0). Requires PowerShell 7.4+ and the .NET 8 SDK to build. Windows PowerShell 5.1 is not supported.
+
+## Install
+
+~~~powershell
+Install-PSResource -Name SXL -Version 0.1.0 -Repository PSGallery
+Import-Module SXL
+~~~
+
+See [practical examples](docs/examples.md). No SDK is required for installation.
 
 ## Build and import
 
@@ -52,8 +63,10 @@ CI builds and tests on Windows, Ubuntu and macOS. It uses the pinned immutable [
 ./tests/Smoke.Tests.ps1
 ~~~
 
-Module version 0.1.0, Sxl.Core version 0.1.0 and SXL specification version 0.2 are independent. ## Release process (not enabled yet)
+Module version 0.1.0, Sxl.Core version 0.1.0 and SXL specification version 0.2 are independent.
+
+## Release process
 
 A version tag matching `module/SXL.psd1` (such as `v0.1.0`) triggers `.github/workflows/publish.yml`. It verifies the tag commit belongs to main and runs tests on Windows, Ubuntu and macOS before uploading the Linux-built module for publication. The publish job uses the protected GitHub environment `release` and an Actions secret named `PSGALLERY_API_KEY`. The PowerShell Gallery uses an API key; do not commit it. Configure the environment to allow only protected version tags and require manual approval where possible. Confirm that the `SXL` Gallery package name is available and controlled by the intended publisher before tagging. Do not reuse a published version.
 
-No tag is created and no Gallery publication is attempted by this PR. Gallery publication requires owner approval. Licensed under [Apache-2.0](LICENSE).
+Version 0.1.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48372155585). Future releases require owner approval. The public installation smoke workflow tests the released package independently of source builds. Licensed under [Apache-2.0](LICENSE).
