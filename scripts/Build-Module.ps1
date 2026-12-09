@@ -13,4 +13,7 @@ foreach($name in @('SXL.PowerShell.dll','Sxl.Core.dll')) {
   Copy-Item -LiteralPath $file -Destination $out -Force
 }
 Copy-Item -LiteralPath (Join-Path $root 'module/SXL.psd1') -Destination $out -Force
+foreach($document in @('README.md','LICENSE')) {
+  Copy-Item -LiteralPath (Join-Path $root $document) -Destination $out -Force
+}
 Write-Host "Module staged: $out"
