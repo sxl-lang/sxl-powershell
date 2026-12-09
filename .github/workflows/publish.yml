@@ -1,0 +1,76 @@
+name: PowerShell Gallery release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: powershell-gallery-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SXL_SPEC_REVISION: b02fdf9427463d3bdab18a4e2949e82ad5b361a6
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Validate tag and reviewed main ancestry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Import-PowerShellDataFile ./module/SXL.psd1
+          if ($env:GITHUB_REF_NAME -cne "v$($manifest.ModuleVersion)") { throw 'Tag must match module version.' }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'Release commit must be reachable from main.' }
+      - name: Build module
+        shell: pwsh
+        run: ./scripts/Build-Module.ps1
+      - name: Download pinned conformance corpus
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "https://raw.githubusercontent.com/sxl-lang/sxl/$env:SXL_SPEC_REVISION/conformance/core-0.2.json" -OutFile core-0.2.json
+      - name: Run smoke and syntax tests
+        shell: pwsh
+        run: ./tests/Smoke.Tests.ps1 -CorpusPath core-0.2.json
+      - name: Upload tested module
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-module
+          path: artifacts/SXL/
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.repository == 'sxl-lang/sxl-powershell'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-module
+          path: release/SXL
+      - name: Publish to PowerShell Gallery
+        shell: pwsh
+        env:
+          PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:PSGALLERY_API_KEY)) { throw 'Missing PSGALLERY_API_KEY GitHub Actions secret.' }
+          Import-Module Microsoft.PowerShell.PSResourceGet -ErrorAction Stop
+          Publish-PSResource -Path ./release/SXL -Repository PSGallery -ApiKey $env:PSGALLERY_API_KEY -ErrorAction Stop
