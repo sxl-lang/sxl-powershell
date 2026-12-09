@@ -19,7 +19,8 @@ internal sealed class SxlValueConverter
     {
         if (depth > SxlCodec.MaxDepth) throw new ArgumentException("SXL depth limit exceeded.");
         if (--_remaining < 0) throw new ArgumentException("SXL object node limit exceeded.");
-        if (value is PSObject wrapped) value = wrapped.BaseObject;
+        var originalWrapper = value as PSObject;
+        if (originalWrapper is not null) value = originalWrapper.BaseObject;
         if (value is null) return null;
         if (value is string s) return JsonValue.Create(s);
         if (value is bool b) return JsonValue.Create(b);
@@ -65,7 +66,7 @@ internal sealed class SxlValueConverter
             return Guard(value, () =>
             {
                 var obj = new JsonObject();
-                foreach (var p in PSObject.AsPSObject(value).Properties)
+                foreach (var p in (originalWrapper ?? PSObject.AsPSObject(value)).Properties)
                 {
                     if (p is not PSNoteProperty) throw new ArgumentException("Only PSCustomObject note properties are supported.");
                     obj.Add(p.Name, ConvertValue(p.Value, depth + 1));
