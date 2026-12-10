@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Numerics;
+using System.Text;
 using System.Management.Automation;
 using Sxl;
 
@@ -10,6 +11,16 @@ internal sealed class SxlValueConverter
 {
     private const long MaxSafeInteger = 9007199254740991;
     private int _remaining = 100000;
+    private int _remainingBytes = 16777216;
+    private static readonly UTF8Encoding StrictUtf8 = new(false,true);
+    private void Charge(string text)
+    {
+        if (text.Length > 1048576) throw new SxlResourceLimitException("MaxStringLength");
+        var bytes = StrictUtf8.GetByteCount(text);
+        if (bytes > _remainingBytes) throw new SxlResourceLimitException("MaxInputBytes");
+        _remainingBytes -= bytes;
+    }
+    private SxlValue Text(string text) { Charge(text); return SxlValue.String(text); }
     private readonly HashSet<object> _active = new(ReferenceEqualityComparer.Instance);
 
     public SxlValue ToNode(object? value) => ConvertValue(value, 0);
@@ -21,15 +32,15 @@ internal sealed class SxlValueConverter
         var originalWrapper = value as PSObject;
         if (originalWrapper is not null) value = originalWrapper.BaseObject;
         if (value is null) return SxlValue.Null;
-        if (value is SxlNativeScalar native) return SxlValue.Native(native);
-        if (value is string s) return SxlValue.String(s);
+        if (value is SxlNativeScalar native) { var node = SxlValue.Native(native); Charge(SxlCodec.Canonicalize(node, SxlCodec.NativeCanonicalProfile)); return node; }
+        if (value is string s) return Text(s);
         if (value is bool b) return SxlValue.Boolean(b);
-        if (value is char c) return SxlValue.String(c.ToString());
-        if (value is Guid guid) return SxlValue.String(guid.ToString("D"));
-        if (value is DateTime date) return SxlValue.String(date.ToString("O", CultureInfo.InvariantCulture));
-        if (value is DateTimeOffset offset) return SxlValue.String(offset.ToString("O", CultureInfo.InvariantCulture));
-        if (value is TimeSpan span) return SxlValue.String(span.ToString("c", CultureInfo.InvariantCulture));
-        if (value is Enum enumeration) return SxlValue.String(enumeration.ToString());
+        if (value is char c) return Text(c.ToString());
+        if (value is Guid guid) return Text(guid.ToString("D"));
+        if (value is DateTime date) return Text(date.ToString("O", CultureInfo.InvariantCulture));
+        if (value is DateTimeOffset offset) return Text(offset.ToString("O", CultureInfo.InvariantCulture));
+        if (value is TimeSpan span) return Text(span.ToString("c", CultureInfo.InvariantCulture));
+        if (value is Enum enumeration) return Text(enumeration.ToString());
         if (value is double d) return SxlValue.Number(Finite(d));
         if (value is float f) return SxlValue.Number(Finite(f));
         if (value is decimal m)
@@ -57,6 +68,8 @@ internal sealed class SxlValueConverter
                 foreach (DictionaryEntry entry in dictionary)
                 {
                     if (entry.Key is not string key) throw new ArgumentException("Object keys must be strings.");
+                    if (obj.Count >= 10000) throw new SxlResourceLimitException("MaxObjectMembers");
+                    Charge(key);
                     if (obj.ContainsKey(key)) throw new ArgumentException("Duplicate key.");
                     obj.Add(key, ConvertValue(entry.Value, depth + 1));
                 }
@@ -69,6 +82,8 @@ internal sealed class SxlValueConverter
                 foreach (var p in (originalWrapper ?? PSObject.AsPSObject(value)).Properties)
                 {
                     if (p is not PSNoteProperty) throw new ArgumentException("Only PSCustomObject note properties are supported.");
+                    if (obj.Count >= 10000) throw new SxlResourceLimitException("MaxObjectMembers");
+                    Charge(p.Name);
                     obj.Add(p.Name, ConvertValue(p.Value, depth + 1));
                 }
                 return SxlValue.Object(obj);
@@ -77,7 +92,11 @@ internal sealed class SxlValueConverter
             return Guard(value, () =>
             {
                 var array = new List<SxlValue>();
-                foreach (var item in enumerable) array.Add(ConvertValue(item, depth + 1));
+                foreach (var item in enumerable)
+                {
+                    if (array.Count >= 100000) throw new SxlResourceLimitException("MaxArrayElements");
+                    array.Add(ConvertValue(item, depth + 1));
+                }
                 return SxlValue.Array(array);
             });
         throw new ArgumentException($"Unsupported type: {value.GetType().FullName}. Use Select-Object or convert to a supported type.");
