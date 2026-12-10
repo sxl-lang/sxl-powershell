@@ -44,6 +44,9 @@ jobs:
       - name: Test Core 0.3 conformance
         shell: pwsh
         run: ./tests/NativeConformance.Tests.ps1 -CorpusPath core-0.3.json
+      - name: Test adapter hardening
+        shell: pwsh
+        run: ./tests/Hardening.Tests.ps1
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:
