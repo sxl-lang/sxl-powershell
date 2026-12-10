@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$version = '0.1.0'
+$version = '0.2.0'
 Install-PSResource -Name SXL -Version $version -Repository PSGallery -Scope CurrentUser -TrustRepository
 Import-Module SXL -RequiredVersion $version -ErrorAction Stop
 if ((Get-Module SXL).Version.ToString() -ne $version) { throw 'Wrong module version' }
@@ -18,4 +18,11 @@ try {
     if ($restored.Count -ne 2) { throw 'File roundtrip failed' }
 } finally { Remove-Item -LiteralPath $path -ErrorAction SilentlyContinue }
 if ((Format-Sxl '{ name : "Alice" }') -ne '{name:Alice}') { throw 'Format failed' }
+if ((Format-Sxl "@table(z,a)[`n1|2`n]" -Canonical) -cne '[{a:2,z:1}]') { throw 'Canonical table failed' }
+if ((Format-Sxl '-0' -Canonical) -cne '-0') { throw 'Signed zero failed' }
+if ((ConvertTo-Sxl -InputObject ([ordered]@{z=1;a=2}) -Canonical) -cne '{a:2,z:1}') { throw 'Canonical conversion failed' }
+try {
+    Export-Sxl -Path $path -InputObject ([ordered]@{z=1;a=2}) -Canonical -Confirm:$false
+    if ([Convert]::ToHexString([IO.File]::ReadAllBytes($path)) -cne '7B613A322C7A3A317D') { throw 'Canonical export bytes failed' }
+} finally { Remove-Item -LiteralPath $path -ErrorAction SilentlyContinue }
 Write-Host "Public SXL $version installation passed."

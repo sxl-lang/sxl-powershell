@@ -6,18 +6,14 @@
 
 A compiled PowerShell module backed by [Sxl.Core 0.2.0](https://www.nuget.org/packages/Sxl.Core/0.2.0), implementing [SXL core 0.2](https://github.com/sxl-lang/sxl/blob/main/spec/core.md). This adds PowerShell conversion and cmdlets, not a second SXL parser.
 
-**Previously published:** [SXL 0.1.0](https://www.powershellgallery.com/packages/SXL/0.1.0). Requires PowerShell 7.4+ and the .NET 8 SDK to build. Windows PowerShell 5.1 is not supported.
-
-The 0.2.0 module is a release candidate until Gallery publication.
+**Published:** [SXL 0.2.0](https://www.powershellgallery.com/packages/SXL/0.2.0). Requires PowerShell 7.4+ and the .NET 8 SDK to build. Windows PowerShell 5.1 is not supported.
 
 ## Install
 
 ~~~powershell
-Install-PSResource -Name SXL -Version 0.1.0 -Repository PSGallery
+Install-PSResource -Name SXL -Version 0.2.0 -Repository PSGallery
 Import-Module SXL
 ~~~
-
-After 0.2.0 is published, install with `Install-PSResource -Name SXL -Version 0.2.0 -Repository PSGallery`.
 
 See [practical examples](docs/examples.md). No SDK is required for installation.
 
@@ -71,9 +67,9 @@ Module version 0.2.0, Sxl.Core version 0.2.0 and SXL specification version 0.2 a
 
 ## Release process
 
-A version tag matching `module/SXL.psd1` (such as `v0.2.0`) triggers `.github/workflows/publish.yml`. It verifies the tag commit belongs to main and runs tests on Windows, Ubuntu and macOS before uploading the Linux-built module for publication. The publish job uses the protected GitHub environment `release` and an Actions secret named `PSGALLERY_API_KEY`. The PowerShell Gallery uses an API key; do not commit it. Configure the environment to allow only protected version tags and require manual approval where possible. Confirm that the `SXL` Gallery package name is available and controlled by the intended publisher before tagging. Do not reuse a published version.
+A version tag matching `module/SXL.psd1` (such as `vNEXT` (replace with the approved unpublished version)) triggers `.github/workflows/publish.yml`. It verifies the tag commit belongs to main and runs tests on Windows, Ubuntu and macOS before uploading the Linux-built module for publication. The publish job uses the protected GitHub environment `release` and an Actions secret named `PSGALLERY_API_KEY`. The PowerShell Gallery uses an API key; do not commit it. Configure the environment to allow only protected version tags and require manual approval where possible. Confirm that the `SXL` Gallery package name is available and controlled by the intended publisher before tagging. Do not reuse a published version.
 
-Version 0.1.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48372155585). Future releases require owner approval. The public installation smoke workflow tests the released package independently of source builds. Licensed under [Apache-2.0](LICENSE).
+Version 0.2.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48542487871). Version 0.1.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48372155585). Future releases require owner approval. The public installation smoke workflow tests the released package independently of source builds. Licensed under [Apache-2.0](LICENSE).
 
 ## Canonical encoding (0.2.0)
 
