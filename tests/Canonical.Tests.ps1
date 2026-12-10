@@ -17,4 +17,17 @@ try {
     $expected = [Convert]::ToHexString([Text.Encoding]::UTF8.GetBytes('{a:2,z:1}'))
     Assert ($actual -ceq $expected) 'canonical export bytes without BOM or newline'
 } finally { Remove-Item -LiteralPath $path -ErrorAction SilentlyContinue }
+$profile = 'sxl-core-0.3-canonical-1'
+$nativeText = '{z:@int(9007199254740993),a:@decimal(1.25)}'
+$expectedNative = '{a:@decimal(1.25),z:@int(9007199254740993)}'
+Assert ((Format-Sxl $nativeText -CanonicalProfile $profile) -ceq $expectedNative) 'native canonical format'
+$nativeValue = ConvertFrom-Sxl $nativeText -AsHashtable
+Assert ((ConvertTo-Sxl -InputObject $nativeValue -CanonicalProfile $profile) -ceq $expectedNative) 'native canonical conversion'
+$rejected = $false
+try { $null = Format-Sxl $nativeText -Canonical -ErrorAction Stop } catch { $rejected = $true }
+Assert $rejected 'historical canonical rejects native'
+try {
+    Export-Sxl -Path $path -InputObject $nativeValue -CanonicalProfile $profile -Confirm:$false
+    Assert ([Convert]::ToHexString([IO.File]::ReadAllBytes($path)) -ceq [Convert]::ToHexString([Text.Encoding]::UTF8.GetBytes($expectedNative))) 'native canonical export bytes'
+} finally { Remove-Item -LiteralPath $path -ErrorAction SilentlyContinue }
 Write-Host 'Canonical cmdlet tests passed.'
