@@ -1,0 +1,36 @@
+name: Native cross-SDK differential
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  differential:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: sxl-lang/sxl
+          ref: 9d9ffb9158f37a75793d0b58e81ef356cbae946d
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: npm ci
+        working-directory: upstream
+      - run: npm run build
+        working-directory: upstream
+      - run: ./scripts/Build-Module.ps1
+        shell: pwsh
+      - run: node tests/native-differential.mjs upstream
