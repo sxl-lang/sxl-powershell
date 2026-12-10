@@ -10,6 +10,7 @@ permissions:
 
 env:
   SXL_SPEC_REVISION: b02fdf9427463d3bdab18a4e2949e82ad5b361a6
+  SXL_NATIVE_SPEC_REVISION: 9d9ffb9158f37a75793d0b58e81ef356cbae946d
 
 jobs:
   test:
@@ -37,6 +38,12 @@ jobs:
       - name: Test canonical cmdlets
         shell: pwsh
         run: ./tests/Canonical.Tests.ps1
+      - name: Fetch pinned Core 0.3 fixtures
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "https://raw.githubusercontent.com/sxl-lang/sxl/$env:SXL_NATIVE_SPEC_REVISION/conformance/core-0.3.json" -OutFile core-0.3.json
+      - name: Test Core 0.3 conformance
+        shell: pwsh
+        run: ./tests/NativeConformance.Tests.ps1 -CorpusPath core-0.3.json
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:
