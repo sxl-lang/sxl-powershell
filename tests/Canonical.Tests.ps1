@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Import-Module (Join-Path $root 'artifacts/SXL/SXL.psd1') -Force
 $core = [Sxl.SxlCodec].Assembly.GetName().Version
-if ($core.ToString() -ne '0.2.0.0') { throw "Expected bundled Sxl.Core 0.2.0, got $core" }
+if ($core.ToString() -ne '0.3.0.0') { throw "Expected bundled Sxl.Core 0.3.0, got $core" }
 if ((Get-Module SXL).Version.ToString() -ne '0.2.0') { throw 'Unexpected module version' }
 function Assert([bool]$condition,[string]$message) { if (!$condition) { throw $message } }
 Assert ((Format-Sxl '{z:1,a:2}' -Canonical) -ceq '{a:2,z:1}') 'canonical format'
