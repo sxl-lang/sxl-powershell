@@ -25,24 +25,16 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - uses: actions/checkout@v4
-        with:
-          repository: sxl-lang/sxl-dotnet
-          ref: 55e7ec8e85085f3a34ba6085b4a5fd266e631084
-          path: dotnet-candidate
-          persist-credentials: false
       - name: Build and stage module
         shell: pwsh
-        run: |
-          $env:SxlCoreProject = (Resolve-Path ./dotnet-candidate/Sxl.Core/Sxl.Core.csproj).Path
-          ./scripts/Build-Module.ps1
+        run: ./scripts/Build-Module.ps1
       - name: Fetch pinned conformance corpus
         shell: pwsh
         run: Invoke-WebRequest -Uri "https://raw.githubusercontent.com/sxl-lang/sxl/$env:SXL_SPEC_REVISION/conformance/core-0.2.json" -OutFile core-0.2.json
       - name: Test cmdlets and syntax fixtures
         shell: pwsh
         run: ./tests/Smoke.Tests.ps1 -CorpusPath core-0.2.json
-      - name: Test experimental canonical cmdlets
+      - name: Test canonical cmdlets
         shell: pwsh
         run: ./tests/Canonical.Tests.ps1
       - uses: actions/upload-artifact@v4
