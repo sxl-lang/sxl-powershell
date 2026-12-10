@@ -23,7 +23,7 @@ public sealed class ConvertToSxlCommand : PSCmdlet
         {
             var converter = new SxlValueConverter();
             var node = _values.Count == 1 && !AsArray ? converter.ToNode(_values[0]) : converter.ToNode(_values);
-            WriteObject(Canonical ? SxlCodec.Canonicalize(node) : SxlCodec.Stringify(node, !NoTables));
+            WriteObject(Canonical ? SxlCodec.Canonicalize(node) : SxlCodec.Stringify(node, new SxlWriteOptions(Tables: !NoTables)));
         }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlSerializationError",ErrorCategory.InvalidData,null)); }
     }
@@ -66,7 +66,7 @@ public sealed class FormatSxlCommand : PSCmdlet
     [Parameter] public SwitchParameter Canonical {get;set;}
     protected override void ProcessRecord()
     {
-        try { WriteObject(Canonical ? SxlCodec.Canonicalize(SxlCodec.Parse(InputObject)) : SxlCodec.Stringify(SxlCodec.Parse(InputObject), !NoTables)); }
+        try { WriteObject(Canonical ? SxlCodec.Canonicalize(SxlCodec.Parse(InputObject)) : SxlCodec.Stringify(SxlCodec.Parse(InputObject), new SxlWriteOptions(Tables: !NoTables))); }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlFormatError",ErrorCategory.InvalidData,InputObject)); }
     }
 }
@@ -112,7 +112,7 @@ public sealed class ExportSxlCommand : PSCmdlet
             if (File.Exists(file) && !Force) throw new IOException("File exists. Use -Force to overwrite.");
             var converter = new SxlValueConverter();
             var node = _values.Count == 1 && !AsArray ? converter.ToNode(_values[0]) : converter.ToNode(_values);
-            var text = Canonical ? SxlCodec.Canonicalize(node) : SxlCodec.Stringify(node,!NoTables);
+            var text = Canonical ? SxlCodec.Canonicalize(node) : SxlCodec.Stringify(node,new SxlWriteOptions(Tables: !NoTables));
             if (ShouldProcess(file,"Write SXL file")) File.WriteAllText(file,text,new UTF8Encoding(false,true));
         }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlExportError",ErrorCategory.WriteError,Path)); }
