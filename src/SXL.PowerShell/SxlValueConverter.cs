@@ -2,7 +2,6 @@ using System.Collections;
 using System.Globalization;
 using System.Numerics;
 using System.Management.Automation;
-using System.Text.Json.Nodes;
 using Sxl;
 
 namespace Sxl.PowerShell;
@@ -13,77 +12,78 @@ internal sealed class SxlValueConverter
     private int _remaining = 100000;
     private readonly HashSet<object> _active = new(ReferenceEqualityComparer.Instance);
 
-    public JsonNode? ToNode(object? value) => ConvertValue(value, 0);
+    public SxlValue ToNode(object? value) => ConvertValue(value, 0);
 
-    private JsonNode? ConvertValue(object? value, int depth)
+    private SxlValue ConvertValue(object? value, int depth)
     {
-        if (depth > SxlCodec.MaxDepth) throw new ArgumentException("SXL depth limit exceeded.");
+        if (depth > 128) throw new ArgumentException("SXL depth limit exceeded.");
         if (--_remaining < 0) throw new ArgumentException("SXL object node limit exceeded.");
         var originalWrapper = value as PSObject;
         if (originalWrapper is not null) value = originalWrapper.BaseObject;
-        if (value is null) return null;
-        if (value is string s) return JsonValue.Create(s);
-        if (value is bool b) return JsonValue.Create(b);
-        if (value is char c) return JsonValue.Create(c.ToString());
-        if (value is Guid guid) return JsonValue.Create(guid.ToString("D"));
-        if (value is DateTime date) return JsonValue.Create(date.ToString("O", CultureInfo.InvariantCulture));
-        if (value is DateTimeOffset offset) return JsonValue.Create(offset.ToString("O", CultureInfo.InvariantCulture));
-        if (value is TimeSpan span) return JsonValue.Create(span.ToString("c", CultureInfo.InvariantCulture));
-        if (value is Enum enumeration) return JsonValue.Create(enumeration.ToString());
-        if (value is double d) return JsonValue.Create(Finite(d));
-        if (value is float f) return JsonValue.Create(Finite(f));
+        if (value is null) return SxlValue.Null;
+        if (value is SxlNativeScalar native) return SxlValue.Native(native);
+        if (value is string s) return SxlValue.String(s);
+        if (value is bool b) return SxlValue.Boolean(b);
+        if (value is char c) return SxlValue.String(c.ToString());
+        if (value is Guid guid) return SxlValue.String(guid.ToString("D"));
+        if (value is DateTime date) return SxlValue.String(date.ToString("O", CultureInfo.InvariantCulture));
+        if (value is DateTimeOffset offset) return SxlValue.String(offset.ToString("O", CultureInfo.InvariantCulture));
+        if (value is TimeSpan span) return SxlValue.String(span.ToString("c", CultureInfo.InvariantCulture));
+        if (value is Enum enumeration) return SxlValue.String(enumeration.ToString());
+        if (value is double d) return SxlValue.Number(Finite(d));
+        if (value is float f) return SxlValue.Number(Finite(f));
         if (value is decimal m)
         {
             var number = Finite((double)m);
             if (decimal.Parse(number.ToString("R", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture) != m)
                 throw new ArgumentException("Decimal loses precision in SXL binary64; explicitly convert to string or double.");
-            return JsonValue.Create(number);
+            return SxlValue.Number(number);
         }
         if (value is BigInteger big)
         {
             if (BigInteger.Abs(big) > MaxSafeInteger) throw new ArgumentException("Integer exceeds safe binary64 range.");
-            return JsonValue.Create((double)big);
+            return SxlValue.Number((double)big);
         }
         if (value is sbyte or byte or short or ushort or int or uint or long or ulong)
         {
             var bigInt = BigInteger.Parse(System.Convert.ToString(value, CultureInfo.InvariantCulture)!, CultureInfo.InvariantCulture);
             if (BigInteger.Abs(bigInt) > MaxSafeInteger) throw new ArgumentException("Integer exceeds safe binary64 range.");
-            return JsonValue.Create((double)bigInt);
+            return SxlValue.Number((double)bigInt);
         }
         if (value is IDictionary dictionary)
             return Guard(value, () =>
             {
-                var obj = new JsonObject();
+                var obj = new Dictionary<string,SxlValue>(StringComparer.Ordinal);
                 foreach (DictionaryEntry entry in dictionary)
                 {
                     if (entry.Key is not string key) throw new ArgumentException("Object keys must be strings.");
                     if (obj.ContainsKey(key)) throw new ArgumentException("Duplicate key.");
                     obj.Add(key, ConvertValue(entry.Value, depth + 1));
                 }
-                return obj;
+                return SxlValue.Object(obj);
             });
         if (value is PSCustomObject)
             return Guard(value, () =>
             {
-                var obj = new JsonObject();
+                var obj = new Dictionary<string,SxlValue>(StringComparer.Ordinal);
                 foreach (var p in (originalWrapper ?? PSObject.AsPSObject(value)).Properties)
                 {
                     if (p is not PSNoteProperty) throw new ArgumentException("Only PSCustomObject note properties are supported.");
                     obj.Add(p.Name, ConvertValue(p.Value, depth + 1));
                 }
-                return obj;
+                return SxlValue.Object(obj);
             });
         if (value is IEnumerable enumerable)
             return Guard(value, () =>
             {
-                var array = new JsonArray();
+                var array = new List<SxlValue>();
                 foreach (var item in enumerable) array.Add(ConvertValue(item, depth + 1));
-                return array;
+                return SxlValue.Array(array);
             });
         throw new ArgumentException($"Unsupported type: {value.GetType().FullName}. Use Select-Object or convert to a supported type.");
     }
 
-    private JsonNode Guard(object value, Func<JsonNode> action)
+    private SxlValue Guard(object value, Func<SxlValue> action)
     {
         if (!_active.Add(value)) throw new ArgumentException("Circular reference detected.");
         try { return action(); }
@@ -92,20 +92,24 @@ internal sealed class SxlValueConverter
 
     private static double Finite(double number) => double.IsFinite(number) ? number : throw new ArgumentException("Nonfinite numbers are unsupported.");
 
-    public static object? FromNode(JsonNode? node, bool asHashtable, int depth = 0)
+    public static object? FromNode(SxlValue node, bool asHashtable, int depth = 0)
     {
-        if (depth > SxlCodec.MaxDepth) throw new ArgumentException("SXL depth limit exceeded.");
-        if (node is null) return null;
-        if (node is JsonValue v)
+        if (depth > 128) throw new ArgumentException("SXL depth limit exceeded.");
+        switch (node.Kind)
         {
-            if (v.TryGetValue<string>(out var s)) return s;
-            if (v.TryGetValue<bool>(out var b)) return b;
-            if (v.TryGetValue<double>(out var d)) return d;
-            throw new ArgumentException("Unsupported scalar.");
+            case SxlValueKind.Null: return null;
+            case SxlValueKind.String: return node.AsString();
+            case SxlValueKind.Boolean: return node.AsBoolean();
+            case SxlValueKind.Number: return node.AsNumber();
+            case SxlValueKind.Array: return node.AsArray().Select(x => FromNode(x, asHashtable, depth + 1)).ToArray();
+            case SxlValueKind.Date:
+            case SxlValueKind.Timestamp:
+            case SxlValueKind.Integer:
+            case SxlValueKind.Decimal: return node.AsNative();
         }
-        if (node is JsonArray array) return array.Select(x => FromNode(x, asHashtable, depth + 1)).ToArray();
-        if (node is JsonObject obj)
+        if (node.Kind == SxlValueKind.Object)
         {
+            var obj = node.AsObject();
             if (asHashtable)
             {
                 var result = new Hashtable(StringComparer.Ordinal);
