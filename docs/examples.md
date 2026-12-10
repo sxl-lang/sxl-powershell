@@ -1,6 +1,6 @@
 # Practical PowerShell examples
 
-Requires PowerShell 7.4+ and SXL 0.1.0 from PSGallery.
+Requires PowerShell 7.4+. Historical examples work with published SXL 0.2.0; native examples require the prepared 0.3.0 module (not yet published).
 
 ## Infrastructure inventory (Windows)
 
@@ -54,3 +54,15 @@ Export-Sxl -InputObject $processes -Path ./canonical.sxl -Canonical
 ~~~
 
 Use canonical encoding for deterministic representation, not compression. Ordinary table-enabled output may be smaller.
+
+## Native values (0.3.0)
+
+~~~powershell
+$profile = 'sxl-core-0.3-canonical-1'
+$source = '{id:@int(9007199254740993),cost:@decimal(12.50),date:@date("2024-02-29")}'
+$value = ConvertFrom-Sxl $source -AsHashtable
+ConvertTo-Sxl -InputObject $value -CanonicalProfile $profile
+Export-Sxl -InputObject $value -Path ./native.sxl -CanonicalProfile $profile
+~~~
+
+Native wrappers preserve exact values; ordinary CLR integers and decimals retain historical binary64 conversion rules. Use native SXL syntax to construct exact values. Historical -Canonical rejects native values.

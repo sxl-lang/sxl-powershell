@@ -26,6 +26,8 @@ Assert (-not ($records | ConvertTo-Sxl -NoTables).Contains('@table')) 'table sup
 
 Assert (('null' | Test-Sxl) -eq $true) 'valid null'
 Assert (('NaN' | Test-Sxl) -eq $false) 'invalid NaN'
+Assert ((Test-Sxl -InputObject (('[' * 129) + 'null' + (']' * 129))) -eq $false) 'depth limit returns false'
+Assert ((Test-Sxl -InputObject ('@int(' + ('9' * 4097) + ')')) -eq $false) 'exact digit limit returns false'
 Assert (('{id:1,id:2}' | Test-Sxl) -eq $false) 'duplicate key'
 Assert (('{"name":"Alice"}' | Format-Sxl) -eq '{name:Alice}') 'format'
 Assert (@('[1,2]' | ConvertFrom-Sxl).Count -eq 2) 'default array enumeration'
@@ -70,4 +72,21 @@ if ($CorpusPath) {
     foreach($fixture in $cases.invalid) { Assert ((Test-Sxl -InputObject $fixture.sxl) -eq $false) "invalid $($fixture.id)" }
     Write-Host "Conformance cases: $(@($cases.valid).Count) valid, $(@($cases.invalid).Count) invalid."
 }
+# Native scalar wrappers preserve identity without changing historical CLR input mappings.
+foreach ($source in @('@int(9007199254740993)', '@decimal(123.45)', '@date("2026-12-10")', '@timestamp("2026-12-10T12:00:00.123456789Z")')) {
+    $native = ConvertFrom-Sxl -InputObject $source -ErrorAction Stop
+    Assert ($native -is [Sxl.SxlNativeScalar]) "native wrapper $source"
+    Assert ((ConvertTo-Sxl -InputObject $native -ErrorAction Stop) -ceq $source) "native roundtrip $source"
+}
+$oversized = Join-Path ([IO.Path]::GetTempPath()) "sxl-limit-$PID.sxl"
+try {
+    $stream = [IO.File]::Create($oversized)
+    try { $stream.SetLength(16777217) } finally { $stream.Dispose() }
+    $rejected = $false
+    try { $null = Import-Sxl -Path $oversized -ErrorAction Stop } catch { $rejected = $_.Exception.Message -match 'MaxInputBytes' }
+    Assert $rejected 'oversized file rejected'
+} finally { Remove-Item -LiteralPath $oversized -ErrorAction SilentlyContinue }
+$rejected = $false
+try { $null = 1..100000 | ConvertTo-Sxl -ErrorAction Stop } catch { $rejected = $_.Exception.Message -match 'MaxPipelineRecords' }
+Assert $rejected 'pipeline record limit'
 Write-Host 'PowerShell module smoke tests passed.'
