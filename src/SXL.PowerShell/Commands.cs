@@ -5,6 +5,28 @@ using Sxl;
 
 namespace Sxl.PowerShell;
 
+internal static class AdapterLimits
+{
+    internal const int MaxInputBytes = 16777216;
+    internal const int MaxPipelineRecords = 99999;
+    internal static string ReadFile(string path)
+    {
+        using var stream = File.OpenRead(path);
+        if (stream.Length > MaxInputBytes) throw new SxlResourceLimitException("MaxInputBytes");
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int count;
+        while ((count = stream.Read(chunk, 0, chunk.Length)) != 0)
+        {
+            if (count > MaxInputBytes - buffer.Length) throw new SxlResourceLimitException("MaxInputBytes");
+            buffer.Write(chunk, 0, count);
+        }
+        var bytes = buffer.ToArray();
+        int offset = bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf ? 3 : 0;
+        return new UTF8Encoding(false,true).GetString(bytes, offset, bytes.Length - offset);
+    }
+}
+
 [Cmdlet(VerbsData.ConvertTo,"Sxl")]
 [OutputType(typeof(string))]
 public sealed class ConvertToSxlCommand : PSCmdlet
@@ -14,8 +36,15 @@ public sealed class ConvertToSxlCommand : PSCmdlet
     [Parameter] public SwitchParameter AsArray {get;set;}
     [Parameter] public SwitchParameter NoTables {get;set;}
     [Parameter] public SwitchParameter Canonical {get;set;}
+    [Parameter][ValidateSet(SxlCodec.HistoricalCanonicalProfile,SxlCodec.NativeCanonicalProfile,IgnoreCase=false)]
+    public string? CanonicalProfile {get;set;}
     private readonly List<object?> _values = new();
-    protected override void ProcessRecord() => _values.Add(InputObject);
+    protected override void ProcessRecord()
+    {
+        if (_values.Count >= AdapterLimits.MaxPipelineRecords)
+            ThrowTerminatingError(new ErrorRecord(new SxlResourceLimitException("MaxPipelineRecords"),"SxlPipelineLimit",ErrorCategory.LimitsExceeded,null));
+        _values.Add(InputObject);
+    }
     protected override void EndProcessing()
     {
         if (_values.Count == 0) return;
@@ -23,7 +52,7 @@ public sealed class ConvertToSxlCommand : PSCmdlet
         {
             var converter = new SxlValueConverter();
             var node = _values.Count == 1 && !AsArray ? converter.ToNode(_values[0]) : converter.ToNode(_values);
-            WriteObject(Canonical ? SxlCodec.Canonicalize(node) : SxlCodec.Stringify(node, new SxlWriteOptions(Tables: !NoTables)));
+            WriteObject((Canonical || CanonicalProfile is not null) ? SxlCodec.Canonicalize(node, CanonicalProfile ?? SxlCodec.HistoricalCanonicalProfile) : SxlCodec.Stringify(node, new SxlWriteOptions(Tables: !NoTables)));
         }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlSerializationError",ErrorCategory.InvalidData,null)); }
     }
@@ -66,9 +95,11 @@ public sealed class FormatSxlCommand : PSCmdlet
     public string InputObject {get;set;} = "";
     [Parameter] public SwitchParameter NoTables {get;set;}
     [Parameter] public SwitchParameter Canonical {get;set;}
+    [Parameter][ValidateSet(SxlCodec.HistoricalCanonicalProfile,SxlCodec.NativeCanonicalProfile,IgnoreCase=false)]
+    public string? CanonicalProfile {get;set;}
     protected override void ProcessRecord()
     {
-        try { WriteObject(Canonical ? SxlCodec.Canonicalize(SxlCodec.Parse(InputObject)) : SxlCodec.Stringify(SxlCodec.Parse(InputObject), new SxlWriteOptions(Tables: !NoTables))); }
+        try { WriteObject((Canonical || CanonicalProfile is not null) ? SxlCodec.Canonicalize(SxlCodec.Parse(InputObject), CanonicalProfile ?? SxlCodec.HistoricalCanonicalProfile) : SxlCodec.Stringify(SxlCodec.Parse(InputObject), new SxlWriteOptions(Tables: !NoTables))); }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlFormatError",ErrorCategory.InvalidData,InputObject)); }
     }
 }
@@ -85,7 +116,7 @@ public sealed class ImportSxlCommand : PSCmdlet
         try
         {
             var file = SessionState.Path.GetUnresolvedProviderPathFromPSPath(Path);
-            var data = File.ReadAllText(file,new UTF8Encoding(false,true));
+            var data = AdapterLimits.ReadFile(file);
             WriteObject(SxlValueConverter.FromNode(SxlCodec.Parse(data),AsHashtable), !NoEnumerate);
         }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlImportError",ErrorCategory.ReadError,Path)); }
@@ -103,8 +134,15 @@ public sealed class ExportSxlCommand : PSCmdlet
     [Parameter] public SwitchParameter AsArray {get;set;}
     [Parameter] public SwitchParameter NoTables {get;set;}
     [Parameter] public SwitchParameter Canonical {get;set;}
+    [Parameter][ValidateSet(SxlCodec.HistoricalCanonicalProfile,SxlCodec.NativeCanonicalProfile,IgnoreCase=false)]
+    public string? CanonicalProfile {get;set;}
     private readonly List<object?> _values = new();
-    protected override void ProcessRecord() => _values.Add(InputObject);
+    protected override void ProcessRecord()
+    {
+        if (_values.Count >= AdapterLimits.MaxPipelineRecords)
+            ThrowTerminatingError(new ErrorRecord(new SxlResourceLimitException("MaxPipelineRecords"),"SxlPipelineLimit",ErrorCategory.LimitsExceeded,null));
+        _values.Add(InputObject);
+    }
     protected override void EndProcessing()
     {
         if (_values.Count == 0) return;
@@ -114,7 +152,7 @@ public sealed class ExportSxlCommand : PSCmdlet
             if (File.Exists(file) && !Force) throw new IOException("File exists. Use -Force to overwrite.");
             var converter = new SxlValueConverter();
             var node = _values.Count == 1 && !AsArray ? converter.ToNode(_values[0]) : converter.ToNode(_values);
-            var text = Canonical ? SxlCodec.Canonicalize(node) : SxlCodec.Stringify(node,new SxlWriteOptions(Tables: !NoTables));
+            var text = (Canonical || CanonicalProfile is not null) ? SxlCodec.Canonicalize(node, CanonicalProfile ?? SxlCodec.HistoricalCanonicalProfile) : SxlCodec.Stringify(node,new SxlWriteOptions(Tables: !NoTables));
             if (ShouldProcess(file,"Write SXL file")) File.WriteAllText(file,text,new UTF8Encoding(false,true));
         }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlExportError",ErrorCategory.WriteError,Path)); }
