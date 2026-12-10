@@ -1,0 +1,17 @@
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Import-Module (Join-Path $root 'artifacts/SXL/SXL.psd1') -Force
+function Assert([bool]$condition,[string]$message) { if (!$condition) { throw $message } }
+Assert ((Format-Sxl '{z:1,a:2}' -Canonical) -ceq '{a:2,z:1}') 'canonical format'
+Assert ((Format-Sxl "@table(z,a)[1|2`n3|4]" -Canonical) -ceq '[{a:2,z:1},{a:4,z:3}]') 'table expansion'
+$value = [ordered]@{z=1;a=2}
+Assert ((ConvertTo-Sxl -InputObject $value -Canonical) -ceq '{a:2,z:1}') 'canonical conversion'
+Assert ((ConvertTo-Sxl -InputObject $value) -ceq '{z:1,a:2}') 'ordinary conversion unchanged'
+$path = Join-Path ([IO.Path]::GetTempPath()) "sxl-canonical-$PID.sxl"
+try {
+    Export-Sxl -Path $path -InputObject $value -Canonical -Confirm:$false
+    $actual = [Convert]::ToHexString([IO.File]::ReadAllBytes($path))
+    $expected = [Convert]::ToHexString([Text.Encoding]::UTF8.GetBytes('{a:2,z:1}'))
+    Assert ($actual -ceq $expected) 'canonical export bytes without BOM or newline'
+} finally { Remove-Item -LiteralPath $path -ErrorAction SilentlyContinue }
+Write-Host 'Canonical cmdlet tests passed.'
