@@ -4,9 +4,13 @@
 
 [![Gallery version](https://img.shields.io/powershellgallery/v/SXL)](https://www.powershellgallery.com/packages/SXL) [![Gallery downloads](https://img.shields.io/powershellgallery/dt/SXL)](https://www.powershellgallery.com/packages/SXL)
 
-A compiled PowerShell module backed by [Sxl.Core 0.2.0](https://www.nuget.org/packages/Sxl.Core/0.2.0), implementing [SXL core 0.2](https://github.com/sxl-lang/sxl/blob/main/spec/core.md). This adds PowerShell conversion and cmdlets, not a second SXL parser.
+The published module is a compiled PowerShell module backed by [Sxl.Core 0.2.0](https://www.nuget.org/packages/Sxl.Core/0.2.0), implementing [SXL core 0.2](https://github.com/sxl-lang/sxl/blob/main/spec/core.md). This adds PowerShell conversion and cmdlets, not a second SXL parser.
 
 **Published:** [SXL 0.2.0](https://www.powershellgallery.com/packages/SXL/0.2.0). Requires PowerShell 7.4+ and the .NET 8 SDK to build. Windows PowerShell 5.1 is not supported.
+
+## Core 0.3 development preview
+
+The development branch targets Sxl.Core 0.3.0. Native values deserialize to immutable `SxlNativeScalar` wrappers and serialize without loss; existing CLR input mappings remain unchanged. `-Canonical` retains the historical profile. `-CanonicalProfile sxl-core-0.3-canonical-1` explicitly selects native canonical encoding on Format-Sxl, ConvertTo-Sxl and Export-Sxl. File imports are limited to 16 MiB including any UTF-8 BOM; text parsing uses the SDK input limit. Serialization buffers at most 99,999 pipeline records and retains the existing conversion node limit. These are preview behaviors, not a published release.
 
 ## Install
 
