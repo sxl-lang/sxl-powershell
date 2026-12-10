@@ -53,6 +53,8 @@ public sealed class TestSxlCommand : PSCmdlet
     {
         try { SxlCodec.Parse(InputObject); WriteObject(true); }
         catch (SxlParseException) { WriteObject(false); }
+        catch (SxlResourceLimitException) { WriteObject(false); }
+        catch (SxlExactNumberLimitException) { WriteObject(false); }
     }
 }
 
