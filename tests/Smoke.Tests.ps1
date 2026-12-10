@@ -78,4 +78,15 @@ foreach ($source in @('@int(9007199254740993)', '@decimal(123.45)', '@date("2026
     Assert ($native -is [Sxl.SxlNativeScalar]) "native wrapper $source"
     Assert ((ConvertTo-Sxl -InputObject $native -ErrorAction Stop) -ceq $source) "native roundtrip $source"
 }
+$oversized = Join-Path ([IO.Path]::GetTempPath()) "sxl-limit-$PID.sxl"
+try {
+    $stream = [IO.File]::Create($oversized)
+    try { $stream.SetLength(16777217) } finally { $stream.Dispose() }
+    $rejected = $false
+    try { $null = Import-Sxl -Path $oversized -ErrorAction Stop } catch { $rejected = $_.Exception.Message -match 'MaxInputBytes' }
+    Assert $rejected 'oversized file rejected'
+} finally { Remove-Item -LiteralPath $oversized -ErrorAction SilentlyContinue }
+$rejected = $false
+try { $null = 1..100000 | ConvertTo-Sxl -ErrorAction Stop } catch { $rejected = $_.Exception.Message -match 'MaxPipelineRecords' }
+Assert $rejected 'pipeline record limit'
 Write-Host 'PowerShell module smoke tests passed.'
