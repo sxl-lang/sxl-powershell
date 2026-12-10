@@ -38,20 +38,21 @@ public sealed class ConvertToSxlCommand : PSCmdlet
     [Parameter] public SwitchParameter Canonical {get;set;}
     [Parameter][ValidateSet(SxlCodec.HistoricalCanonicalProfile,SxlCodec.NativeCanonicalProfile,IgnoreCase=false)]
     public string? CanonicalProfile {get;set;}
-    private readonly List<object?> _values = new();
+    private readonly List<SxlValue> _values = new();
+    private readonly SxlValueConverter _converter = new();
     protected override void ProcessRecord()
     {
         if (_values.Count >= AdapterLimits.MaxPipelineRecords)
             ThrowTerminatingError(new ErrorRecord(new SxlResourceLimitException("MaxPipelineRecords"),"SxlPipelineLimit",ErrorCategory.LimitsExceeded,null));
-        _values.Add(InputObject);
+        try { _values.Add(_converter.ToNode(InputObject)); }
+        catch (Exception e) { ThrowTerminatingError(new ErrorRecord(e,"SxlSerializationError",ErrorCategory.InvalidData,null)); }
     }
     protected override void EndProcessing()
     {
         if (_values.Count == 0) return;
         try
         {
-            var converter = new SxlValueConverter();
-            var node = _values.Count == 1 && !AsArray ? converter.ToNode(_values[0]) : converter.ToNode(_values);
+            var node = _values.Count == 1 && !AsArray ? _values[0] : SxlValue.Array(_values);
             WriteObject((Canonical || CanonicalProfile is not null) ? SxlCodec.Canonicalize(node, CanonicalProfile ?? SxlCodec.HistoricalCanonicalProfile) : SxlCodec.Stringify(node, new SxlWriteOptions(Tables: !NoTables)));
         }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlSerializationError",ErrorCategory.InvalidData,null)); }
@@ -68,7 +69,7 @@ public sealed class ConvertFromSxlCommand : PSCmdlet
     protected override void ProcessRecord()
     {
         try { WriteObject(SxlValueConverter.FromNode(SxlCodec.Parse(InputObject),AsHashtable), !NoEnumerate); }
-        catch (Exception e) { WriteError(new ErrorRecord(e,"SxlDeserializationError",ErrorCategory.InvalidData,InputObject)); }
+        catch (Exception e) { WriteError(new ErrorRecord(e,"SxlDeserializationError",ErrorCategory.InvalidData,null)); }
     }
 }
 
@@ -100,7 +101,7 @@ public sealed class FormatSxlCommand : PSCmdlet
     protected override void ProcessRecord()
     {
         try { WriteObject((Canonical || CanonicalProfile is not null) ? SxlCodec.Canonicalize(SxlCodec.Parse(InputObject), CanonicalProfile ?? SxlCodec.HistoricalCanonicalProfile) : SxlCodec.Stringify(SxlCodec.Parse(InputObject), new SxlWriteOptions(Tables: !NoTables))); }
-        catch (Exception e) { WriteError(new ErrorRecord(e,"SxlFormatError",ErrorCategory.InvalidData,InputObject)); }
+        catch (Exception e) { WriteError(new ErrorRecord(e,"SxlFormatError",ErrorCategory.InvalidData,null)); }
     }
 }
 
@@ -136,12 +137,14 @@ public sealed class ExportSxlCommand : PSCmdlet
     [Parameter] public SwitchParameter Canonical {get;set;}
     [Parameter][ValidateSet(SxlCodec.HistoricalCanonicalProfile,SxlCodec.NativeCanonicalProfile,IgnoreCase=false)]
     public string? CanonicalProfile {get;set;}
-    private readonly List<object?> _values = new();
+    private readonly List<SxlValue> _values = new();
+    private readonly SxlValueConverter _converter = new();
     protected override void ProcessRecord()
     {
         if (_values.Count >= AdapterLimits.MaxPipelineRecords)
             ThrowTerminatingError(new ErrorRecord(new SxlResourceLimitException("MaxPipelineRecords"),"SxlPipelineLimit",ErrorCategory.LimitsExceeded,null));
-        _values.Add(InputObject);
+        try { _values.Add(_converter.ToNode(InputObject)); }
+        catch (Exception e) { ThrowTerminatingError(new ErrorRecord(e,"SxlSerializationError",ErrorCategory.InvalidData,null)); }
     }
     protected override void EndProcessing()
     {
@@ -150,10 +153,14 @@ public sealed class ExportSxlCommand : PSCmdlet
         {
             var file = SessionState.Path.GetUnresolvedProviderPathFromPSPath(Path);
             if (File.Exists(file) && !Force) throw new IOException("File exists. Use -Force to overwrite.");
-            var converter = new SxlValueConverter();
-            var node = _values.Count == 1 && !AsArray ? converter.ToNode(_values[0]) : converter.ToNode(_values);
+            var node = _values.Count == 1 && !AsArray ? _values[0] : SxlValue.Array(_values);
             var text = (Canonical || CanonicalProfile is not null) ? SxlCodec.Canonicalize(node, CanonicalProfile ?? SxlCodec.HistoricalCanonicalProfile) : SxlCodec.Stringify(node,new SxlWriteOptions(Tables: !NoTables));
-            if (ShouldProcess(file,"Write SXL file")) File.WriteAllText(file,text,new UTF8Encoding(false,true));
+            if (ShouldProcess(file,"Write SXL file"))
+            {
+                using var stream = new FileStream(file, Force ? FileMode.Create : FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                using var writer = new StreamWriter(stream,new UTF8Encoding(false,true));
+                writer.Write(text);
+            }
         }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlExportError",ErrorCategory.WriteError,Path)); }
     }
