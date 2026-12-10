@@ -70,4 +70,10 @@ if ($CorpusPath) {
     foreach($fixture in $cases.invalid) { Assert ((Test-Sxl -InputObject $fixture.sxl) -eq $false) "invalid $($fixture.id)" }
     Write-Host "Conformance cases: $(@($cases.valid).Count) valid, $(@($cases.invalid).Count) invalid."
 }
+# Native scalar wrappers preserve identity without changing historical CLR input mappings.
+foreach ($source in @('@int(9007199254740993)', '@decimal(123.45)', '@date("2026-12-10")', '@timestamp("2026-12-10T12:00:00.123456789Z")')) {
+    $native = ConvertFrom-Sxl -InputObject $source -ErrorAction Stop
+    Assert ($native -is [Sxl.SxlNativeScalar]) "native wrapper $source"
+    Assert ((ConvertTo-Sxl -InputObject $native -ErrorAction Stop) -ceq $source) "native roundtrip $source"
+}
 Write-Host 'PowerShell module smoke tests passed.'
