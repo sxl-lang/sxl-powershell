@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (prepared; publication pending)
+## 0.3.0 (2026-12-10)
 
 - Bundle Sxl.Core 0.3.0 and migrate to immutable SxlValue.
 - Preserve native date, timestamp, integer and decimal values as SxlNativeScalar wrappers; support typed arrays and tables.
@@ -10,6 +10,8 @@
 - Conversion failures terminate serialization pipelines; no-force export uses exclusive creation. Forced writes remain non-atomic.
 - Preserve historical CLR input mappings and array enumeration behavior.
 - Add shared Core 0.3 fixtures, hardening regressions and deterministic TypeScript/.NET/PowerShell differential tests.
+
+Publication and public installation verified on Windows, Linux and macOS.
 
 ## 0.2.0
 

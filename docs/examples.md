@@ -1,6 +1,6 @@
 # Practical PowerShell examples
 
-Requires PowerShell 7.4+. Historical examples work with published SXL 0.2.0; native examples require the prepared 0.3.0 module (not yet published).
+Requires PowerShell 7.4+. Install published SXL 0.3.0 from PSGallery for all examples. Historical examples also work with SXL 0.2.0.
 
 ## Infrastructure inventory (Windows)
 

@@ -4,18 +4,18 @@
 
 [![Gallery version](https://img.shields.io/powershellgallery/v/SXL)](https://www.powershellgallery.com/packages/SXL) [![Gallery downloads](https://img.shields.io/powershellgallery/dt/SXL)](https://www.powershellgallery.com/packages/SXL)
 
-The published module is a compiled PowerShell module backed by [Sxl.Core 0.2.0](https://www.nuget.org/packages/Sxl.Core/0.2.0), implementing [SXL core 0.2](https://github.com/sxl-lang/sxl/blob/main/spec/core.md). This adds PowerShell conversion and cmdlets, not a second SXL parser.
+The published module is a compiled PowerShell module backed by [Sxl.Core 0.3.0](https://www.nuget.org/packages/Sxl.Core/0.3.0), implementing [SXL core 0.3](https://github.com/sxl-lang/sxl/blob/main/spec/core.md). This adds PowerShell conversion and cmdlets, not a second SXL parser.
 
-**Published:** [SXL 0.2.0](https://www.powershellgallery.com/packages/SXL/0.2.0). Requires PowerShell 7.4+ and the .NET 8 SDK to build. Windows PowerShell 5.1 is not supported.
+**Published:** [SXL 0.3.0](https://www.powershellgallery.com/packages/SXL/0.3.0). Requires PowerShell 7.4+ and the .NET 8 SDK to build. Windows PowerShell 5.1 is not supported.
 
-## Core 0.3 release candidate (0.3.0)
+## Core 0.3 support
 
-The prepared 0.3.0 module bundles Sxl.Core 0.3.0. Native values deserialize to immutable `SxlNativeScalar` wrappers and serialize without loss; existing CLR input mappings remain unchanged. `-Canonical` retains the historical profile. `-CanonicalProfile sxl-core-0.3-canonical-1` explicitly selects native canonical encoding on Format-Sxl, ConvertTo-Sxl and Export-Sxl. File imports are limited to 16 MiB including any UTF-8 BOM; text parsing uses the SDK input limit. Serialization buffers at most 99,999 pipeline records and retains the existing conversion node limit. These are 0.3.0 behaviors; publication is pending. Build from this branch to try them.
+The published 0.3.0 module bundles Sxl.Core 0.3.0. Native values deserialize to immutable `SxlNativeScalar` wrappers and serialize without loss; existing CLR input mappings remain unchanged. `-Canonical` retains the historical profile. `-CanonicalProfile sxl-core-0.3-canonical-1` explicitly selects native canonical encoding on Format-Sxl, ConvertTo-Sxl and Export-Sxl. File imports are limited to 16 MiB including any UTF-8 BOM; text parsing uses the SDK input limit. Serialization buffers at most 99,999 pipeline records and retains the existing conversion node limit. These behaviors are available in the published 0.3.0 module.
 
 ## Install
 
 ~~~powershell
-Install-PSResource -Name SXL -Version 0.2.0 -Repository PSGallery
+Install-PSResource -Name SXL -Version 0.3.0 -Repository PSGallery
 Import-Module SXL
 ~~~
 
@@ -60,7 +60,7 @@ PSCustomObject properties are case-insensitive. To preserve keys differing only 
 
 ## Conformance and CI
 
-The Core 0.3 release candidate additionally runs `tests/NativeConformance.Tests.ps1` against the [pinned Core 0.3 fixtures](https://github.com/sxl-lang/sxl/blob/9d9ffb9158f37a75793d0b58e81ef356cbae946d/conformance/core-0.3.json) (25 valid, 36 invalid). It checks syntax, canonical text, adapter roundtrips, ordinary encoding, file bytes and import roundtrips. Both CI and release verification retain the historical suite and all three OS runners.
+Core 0.3 CI additionally runs `tests/NativeConformance.Tests.ps1` against the [pinned Core 0.3 fixtures](https://github.com/sxl-lang/sxl/blob/9d9ffb9158f37a75793d0b58e81ef356cbae946d/conformance/core-0.3.json) (25 valid, 36 invalid). It checks syntax, canonical text, adapter roundtrips, ordinary encoding, file bytes and import roundtrips. Both CI and release verification retain the historical suite and all three OS runners.
 
 CI builds and tests on Windows, Ubuntu and macOS. It uses the pinned immutable [core 0.2 conformance fixtures](https://github.com/sxl-lang/sxl/tree/b02fdf9427463d3bdab18a4e2949e82ad5b361a6/conformance) for syntax acceptance/rejection and runs PowerShell conversion, pipeline, file, and error tests. Run locally:
 
@@ -69,13 +69,13 @@ CI builds and tests on Windows, Ubuntu and macOS. It uses the pinned immutable [
 ./tests/Smoke.Tests.ps1
 ~~~
 
-Prepared module version 0.3.0, bundled Sxl.Core version 0.3.0 and specification version 0.3 are independently versioned.
+Module version 0.3.0, bundled Sxl.Core version 0.3.0 and specification version 0.3 are independently versioned.
 
 ## Release process
 
 A version tag matching `module/SXL.psd1` (such as `vNEXT` (replace with the approved unpublished version)) triggers `.github/workflows/publish.yml`. It verifies the tag commit belongs to main and runs tests on Windows, Ubuntu and macOS before uploading the Linux-built module for publication. The publish job uses the protected GitHub environment `release` and an Actions secret named `PSGALLERY_API_KEY`. The PowerShell Gallery uses an API key; do not commit it. Configure the environment to allow only protected version tags and require manual approval where possible. Confirm that the `SXL` Gallery package name is available and controlled by the intended publisher before tagging. Do not reuse a published version.
 
-Version 0.2.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48542487871). Version 0.1.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48372155585). Future releases require owner approval. The public installation smoke workflow tests the released package independently of source builds. For 0.3.0, run it only after owner-authorized publication; it installs the exact version and verifies bundled Core, native identity and canonical bytes. Licensed under [Apache-2.0](LICENSE).
+Version 0.3.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48668883857) and verified by [public installation smoke tests](https://github.com/sxl-lang/sxl-powershell/actions/runs/48669412206) on Windows, Linux and macOS. [Main CI](https://github.com/sxl-lang/sxl-powershell/actions/runs/48668298238) also passed. Version 0.2.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48542487871). Version 0.1.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48372155585). Future releases require owner approval. The public installation smoke workflow tests the released package independently of source builds. For 0.3.0, run it only after owner-authorized publication; it installs the exact version and verifies bundled Core, native identity and canonical bytes. Licensed under [Apache-2.0](LICENSE).
 
 ## Canonical encoding
 
