@@ -45,6 +45,9 @@ jobs:
       - name: Run smoke and syntax tests
         shell: pwsh
         run: ./tests/Smoke.Tests.ps1 -CorpusPath core-0.2.json
+      - name: Verify canonical cmdlets
+        shell: pwsh
+        run: ./tests/Canonical.Tests.ps1
       - name: Upload tested module
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4

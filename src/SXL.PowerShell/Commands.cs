@@ -13,6 +13,7 @@ public sealed class ConvertToSxlCommand : PSCmdlet
     public object? InputObject {get;set;}
     [Parameter] public SwitchParameter AsArray {get;set;}
     [Parameter] public SwitchParameter NoTables {get;set;}
+    [Parameter] public SwitchParameter Canonical {get;set;}
     private readonly List<object?> _values = new();
     protected override void ProcessRecord() => _values.Add(InputObject);
     protected override void EndProcessing()
@@ -22,7 +23,7 @@ public sealed class ConvertToSxlCommand : PSCmdlet
         {
             var converter = new SxlValueConverter();
             var node = _values.Count == 1 && !AsArray ? converter.ToNode(_values[0]) : converter.ToNode(_values);
-            WriteObject(SxlCodec.Stringify(node, !NoTables));
+            WriteObject(Canonical ? SxlCodec.Canonicalize(node) : SxlCodec.Stringify(node, !NoTables));
         }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlSerializationError",ErrorCategory.InvalidData,null)); }
     }
@@ -62,9 +63,10 @@ public sealed class FormatSxlCommand : PSCmdlet
     [Parameter(Mandatory=true,ValueFromPipeline=true,Position=0)][AllowEmptyString]
     public string InputObject {get;set;} = "";
     [Parameter] public SwitchParameter NoTables {get;set;}
+    [Parameter] public SwitchParameter Canonical {get;set;}
     protected override void ProcessRecord()
     {
-        try { WriteObject(SxlCodec.Stringify(SxlCodec.Parse(InputObject), !NoTables)); }
+        try { WriteObject(Canonical ? SxlCodec.Canonicalize(SxlCodec.Parse(InputObject)) : SxlCodec.Stringify(SxlCodec.Parse(InputObject), !NoTables)); }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlFormatError",ErrorCategory.InvalidData,InputObject)); }
     }
 }
@@ -98,6 +100,7 @@ public sealed class ExportSxlCommand : PSCmdlet
     [Parameter] public SwitchParameter Force {get;set;}
     [Parameter] public SwitchParameter AsArray {get;set;}
     [Parameter] public SwitchParameter NoTables {get;set;}
+    [Parameter] public SwitchParameter Canonical {get;set;}
     private readonly List<object?> _values = new();
     protected override void ProcessRecord() => _values.Add(InputObject);
     protected override void EndProcessing()
@@ -109,7 +112,7 @@ public sealed class ExportSxlCommand : PSCmdlet
             if (File.Exists(file) && !Force) throw new IOException("File exists. Use -Force to overwrite.");
             var converter = new SxlValueConverter();
             var node = _values.Count == 1 && !AsArray ? converter.ToNode(_values[0]) : converter.ToNode(_values);
-            var text = SxlCodec.Stringify(node,!NoTables);
+            var text = Canonical ? SxlCodec.Canonicalize(node) : SxlCodec.Stringify(node,!NoTables);
             if (ShouldProcess(file,"Write SXL file")) File.WriteAllText(file,text,new UTF8Encoding(false,true));
         }
         catch (Exception e) { WriteError(new ErrorRecord(e,"SxlExportError",ErrorCategory.WriteError,Path)); }

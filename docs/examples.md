@@ -44,3 +44,13 @@ $sxl = ConvertTo-Sxl -InputObject $processes
 ~~~
 
 This measures UTF-8 bytes only, not tokens or speed. JSON and SXL may represent enum and numeric types differently; normalize inputs and verify decoded fidelity before claiming comparative results.
+
+## Canonical encoding (requires SXL 0.2.0)
+
+~~~powershell
+Format-Sxl '{z:1,a:2}' -Canonical
+ConvertTo-Sxl -InputObject $processes -Canonical
+Export-Sxl -InputObject $processes -Path ./canonical.sxl -Canonical
+~~~
+
+Use canonical encoding for deterministic representation, not compression. Ordinary table-enabled output may be smaller.

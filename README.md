@@ -4,9 +4,11 @@
 
 [![Gallery version](https://img.shields.io/powershellgallery/v/SXL)](https://www.powershellgallery.com/packages/SXL) [![Gallery downloads](https://img.shields.io/powershellgallery/dt/SXL)](https://www.powershellgallery.com/packages/SXL)
 
-A compiled PowerShell module backed by [Sxl.Core 0.1.0](https://www.nuget.org/packages/Sxl.Core/0.1.0), implementing [SXL core 0.2](https://github.com/sxl-lang/sxl/blob/main/spec/core.md). This adds PowerShell conversion and cmdlets, not a second SXL parser.
+A compiled PowerShell module backed by [Sxl.Core 0.2.0](https://www.nuget.org/packages/Sxl.Core/0.2.0), implementing [SXL core 0.2](https://github.com/sxl-lang/sxl/blob/main/spec/core.md). This adds PowerShell conversion and cmdlets, not a second SXL parser.
 
-**Published:** [SXL 0.1.0](https://www.powershellgallery.com/packages/SXL/0.1.0). Requires PowerShell 7.4+ and the .NET 8 SDK to build. Windows PowerShell 5.1 is not supported.
+**Previously published:** [SXL 0.1.0](https://www.powershellgallery.com/packages/SXL/0.1.0). Requires PowerShell 7.4+ and the .NET 8 SDK to build. Windows PowerShell 5.1 is not supported.
+
+The 0.2.0 module is a release candidate until Gallery publication.
 
 ## Install
 
@@ -14,6 +16,8 @@ A compiled PowerShell module backed by [Sxl.Core 0.1.0](https://www.nuget.org/pa
 Install-PSResource -Name SXL -Version 0.1.0 -Repository PSGallery
 Import-Module SXL
 ~~~
+
+After 0.2.0 is published, install with `Install-PSResource -Name SXL -Version 0.2.0 -Repository PSGallery`.
 
 See [practical examples](docs/examples.md). No SDK is required for installation.
 
@@ -31,12 +35,12 @@ The built module contains SXL.PowerShell.dll, Sxl.Core.dll and a manifest. A con
 
 | Command | Behavior |
 | --- | --- |
-| ConvertTo-Sxl | Serializes pipeline input as one document. Multiple records become an array; use -AsArray for a singleton array or -NoTables to disable tables. |
+| ConvertTo-Sxl | Serializes pipeline input as one document. Multiple records become an array; use -AsArray for a singleton array or -NoTables to disable tables; -Canonical selects Profile 1. |
 | ConvertFrom-Sxl | Deserializes into PowerShell objects. Top-level arrays enumerate by default; use -NoEnumerate to retain the array and -AsHashtable for case-sensitive keys. |
 | Test-Sxl | Returns Boolean syntax validity. |
-| Format-Sxl | Normalizes compact SXL; not a specification-level canonical encoding. |
+| Format-Sxl | Normalizes compact SXL by default; -Canonical selects Profile 1. |
 | Import-Sxl | Reads a UTF-8 file. Supports -AsHashtable and -NoEnumerate. |
-| Export-Sxl | Writes a UTF-8 file; refuses overwrite without -Force, supports -WhatIf and -Confirm. |
+| Export-Sxl | Writes a UTF-8 file; refuses overwrite without -Force, supports -WhatIf and -Confirm; -Canonical writes canonical bytes. |
 
 ~~~powershell
 [pscustomobject]@{ name='Alice'; active=$true } | ConvertTo-Sxl
@@ -63,10 +67,22 @@ CI builds and tests on Windows, Ubuntu and macOS. It uses the pinned immutable [
 ./tests/Smoke.Tests.ps1
 ~~~
 
-Module version 0.1.0, Sxl.Core version 0.1.0 and SXL specification version 0.2 are independent.
+Module version 0.2.0, Sxl.Core version 0.2.0 and SXL specification version 0.2 are independent.
 
 ## Release process
 
-A version tag matching `module/SXL.psd1` (such as `v0.1.0`) triggers `.github/workflows/publish.yml`. It verifies the tag commit belongs to main and runs tests on Windows, Ubuntu and macOS before uploading the Linux-built module for publication. The publish job uses the protected GitHub environment `release` and an Actions secret named `PSGALLERY_API_KEY`. The PowerShell Gallery uses an API key; do not commit it. Configure the environment to allow only protected version tags and require manual approval where possible. Confirm that the `SXL` Gallery package name is available and controlled by the intended publisher before tagging. Do not reuse a published version.
+A version tag matching `module/SXL.psd1` (such as `v0.2.0`) triggers `.github/workflows/publish.yml`. It verifies the tag commit belongs to main and runs tests on Windows, Ubuntu and macOS before uploading the Linux-built module for publication. The publish job uses the protected GitHub environment `release` and an Actions secret named `PSGALLERY_API_KEY`. The PowerShell Gallery uses an API key; do not commit it. Configure the environment to allow only protected version tags and require manual approval where possible. Confirm that the `SXL` Gallery package name is available and controlled by the intended publisher before tagging. Do not reuse a published version.
 
 Version 0.1.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48372155585). Future releases require owner approval. The public installation smoke workflow tests the released package independently of source builds. Licensed under [Apache-2.0](LICENSE).
+
+## Canonical encoding (0.2.0)
+
+`Format-Sxl`, `ConvertTo-Sxl` and `Export-Sxl` accept `-Canonical` to select [Canonical Encoding Profile 1](https://github.com/sxl-lang/sxl/blob/f0fe1a8d3b02c7f3c71e6a8e2a00e351c31cea99/spec/canonical-1.md) (`sxl-core-0.2-canonical-1`).
+
+~~~powershell
+Format-Sxl '{z:1,a:2}' -Canonical
+ConvertTo-Sxl -InputObject ([ordered]@{z=1;a=2}) -Canonical
+Export-Sxl -InputObject ([ordered]@{z=1;a=2}) -Path ./canonical.sxl -Canonical
+~~~
+
+Canonical output sorts keys, expands tables and preserves array order. `-Canonical` takes precedence over `-NoTables`; `-AsArray` retains its existing meaning. Export writes UTF-8 without BOM or trailing newline. Ordinary serialization is unchanged. Use Format-Sxl directly on source text to avoid PowerShell host conversion restrictions. The module is an adapter over .NET, not an independent parser. Existing conversion limits apply; no input byte budget is enforced. Finite interoperability tests do not prove universal conformance.

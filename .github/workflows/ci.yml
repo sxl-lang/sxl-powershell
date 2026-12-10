@@ -34,6 +34,9 @@ jobs:
       - name: Test cmdlets and syntax fixtures
         shell: pwsh
         run: ./tests/Smoke.Tests.ps1 -CorpusPath core-0.2.json
+      - name: Test canonical cmdlets
+        shell: pwsh
+        run: ./tests/Canonical.Tests.ps1
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:
