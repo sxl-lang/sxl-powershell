@@ -88,3 +88,7 @@ Export-Sxl -InputObject ([ordered]@{z=1;a=2}) -Path ./canonical.sxl -Canonical
 ~~~
 
 Canonical output sorts keys, expands tables and preserves array order. `-Canonical` takes precedence over `-NoTables`; `-AsArray` retains its existing meaning. Export writes UTF-8 without BOM or trailing newline. Ordinary serialization is unchanged. Use Format-Sxl directly on source text to avoid PowerShell host conversion restrictions. The module is an adapter over .NET, not an independent parser. Existing conversion limits apply; no input byte budget is enforced. Finite interoperability tests do not prove universal conformance.
+
+### Adapter resource boundaries (Core 0.3 preview)
+
+Serialization converts pipeline records on arrival, retaining immutable values rather than original object graphs. A shared budget caps conversion at 100,000 nodes and 16 MiB of UTF-8 string/key/native scalar payload; individual strings are capped at 1,048,576 UTF-16 code units and objects at 10,000 members. The SDK separately enforces encoded output and structural limits. Conversion failures terminate the pipeline before export opens a file. Import accepts strict UTF-8 with an optional UTF-8 BOM. Export without `-Force` uses exclusive creation; forced writes are not atomic. These limits are not a process memory or execution-time sandbox: custom CLR enumerators can execute code, and callers must isolate untrusted execution.
