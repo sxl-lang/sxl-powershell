@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          repository: sxl-lang/sxl
+          repository: sxl-lang/sxl-typescript
           ref: 9d9ffb9158f37a75793d0b58e81ef356cbae946d
           path: upstream
           persist-credentials: false
