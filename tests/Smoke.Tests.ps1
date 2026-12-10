@@ -26,6 +26,8 @@ Assert (-not ($records | ConvertTo-Sxl -NoTables).Contains('@table')) 'table sup
 
 Assert (('null' | Test-Sxl) -eq $true) 'valid null'
 Assert (('NaN' | Test-Sxl) -eq $false) 'invalid NaN'
+Assert ((Test-Sxl -InputObject (('[' * 129) + 'null' + (']' * 129))) -eq $false) 'depth limit returns false'
+Assert ((Test-Sxl -InputObject ('@int(' + ('9' * 4097) + ')')) -eq $false) 'exact digit limit returns false'
 Assert (('{id:1,id:2}' | Test-Sxl) -eq $false) 'duplicate key'
 Assert (('{"name":"Alice"}' | Format-Sxl) -eq '{name:Alice}') 'format'
 Assert (@('[1,2]' | ConvertFrom-Sxl).Count -eq 2) 'default array enumeration'
