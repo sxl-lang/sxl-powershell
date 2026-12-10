@@ -1,11 +1,11 @@
 @{
     RootModule = 'SXL.PowerShell.dll'
-    ModuleVersion = '0.2.0'
+    ModuleVersion = '0.3.0'
     GUID = '6176b03c-e469-47a9-bd36-21e9657c7741'
     Author = 'SXL contributors'
     CompanyName = 'sxl-lang'
     Copyright = 'Licensed under Apache-2.0'
-    Description = 'SXL core 0.2 PowerShell cmdlets, backed by Sxl.Core.'
+    Description = 'SXL core 0.3 PowerShell cmdlets, backed by Sxl.Core.'
     PowerShellVersion = '7.4'
     CompatiblePSEditions = @('Core')
     RequiredAssemblies = @('Sxl.Core.dll')
@@ -15,7 +15,7 @@
     AliasesToExport = @()
     PrivateData = @{
         PSData = @{
-            ReleaseNotes = 'Adds Canonical Encoding Profile 1 via -Canonical; bundles Sxl.Core 0.2.0.'
+            ReleaseNotes = 'Bundles Sxl.Core 0.3.0; native values, explicit canonical profiles and bounded conversion.'
             Tags = @('SXL','Serialization','LLM')
             LicenseUri = 'https://github.com/sxl-lang/sxl-powershell/blob/main/LICENSE'
             ProjectUri = 'https://github.com/sxl-lang/sxl-powershell'
