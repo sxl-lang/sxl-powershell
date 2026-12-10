@@ -60,6 +60,8 @@ PSCustomObject properties are case-insensitive. To preserve keys differing only 
 
 ## Conformance and CI
 
+The Core 0.3 development preview additionally runs `tests/NativeConformance.Tests.ps1` against the [pinned Core 0.3 fixtures](https://github.com/sxl-lang/sxl/blob/9d9ffb9158f37a75793d0b58e81ef356cbae946d/conformance/core-0.3.json) (25 valid, 36 invalid). It checks syntax, canonical text, adapter roundtrips, ordinary encoding, file bytes and import roundtrips. Both CI and release verification retain the historical suite and all three OS runners.
+
 CI builds and tests on Windows, Ubuntu and macOS. It uses the pinned immutable [core 0.2 conformance fixtures](https://github.com/sxl-lang/sxl/tree/b02fdf9427463d3bdab18a4e2949e82ad5b361a6/conformance) for syntax acceptance/rejection and runs PowerShell conversion, pipeline, file, and error tests. Run locally:
 
 ~~~powershell
