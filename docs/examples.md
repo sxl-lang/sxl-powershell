@@ -45,7 +45,7 @@ $sxl = ConvertTo-Sxl -InputObject $processes
 
 This measures UTF-8 bytes only, not tokens or speed. JSON and SXL may represent enum and numeric types differently; normalize inputs and verify decoded fidelity before claiming comparative results.
 
-## Canonical encoding (requires SXL 0.2.0)
+## Historical canonical encoding (SXL 0.2.0 or later)
 
 ~~~powershell
 Format-Sxl '{z:1,a:2}' -Canonical
@@ -66,3 +66,21 @@ Export-Sxl -InputObject $value -Path ./native.sxl -CanonicalProfile $profile
 ~~~
 
 Native wrappers preserve exact values; ordinary CLR integers and decimals retain historical binary64 conversion rules. Use native SXL syntax to construct exact values. Historical -Canonical rejects native values.
+
+The canonical output of the native example is:
+
+~~~text
+{cost:@decimal(12.5),date:@date("2024-02-29"),id:@int(9007199254740993)}
+~~~
+
+Compare ordinary CLR input with explicit native input:
+
+~~~powershell
+ConvertTo-Sxl -InputObject ([decimal]12.5) # 12.5 (ordinary number)
+$exact = ConvertFrom-Sxl '@decimal(12.50)'
+$exact.Kind # decimal
+$exact.Payload # 12.5
+ConvertTo-Sxl -InputObject $exact # @decimal(12.5)
+~~~
+
+Native timestamps and dates likewise require explicit native wrappers; CLR DateTime and DateTimeOffset serialize as strings. Export examples create new files by default; choose unused paths or explicitly authorize overwrite with -Force (not atomic).

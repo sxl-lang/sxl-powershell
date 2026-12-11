@@ -4,7 +4,7 @@
 
 [![Gallery version](https://img.shields.io/powershellgallery/v/SXL)](https://www.powershellgallery.com/packages/SXL) [![Gallery downloads](https://img.shields.io/powershellgallery/dt/SXL)](https://www.powershellgallery.com/packages/SXL)
 
-The published module is a compiled PowerShell module backed by [Sxl.Core 0.3.0](https://www.nuget.org/packages/Sxl.Core/0.3.0), implementing [SXL core 0.3](https://github.com/sxl-lang/sxl/blob/main/spec/core.md). This adds PowerShell conversion and cmdlets, not a second SXL parser.
+The published module is a compiled PowerShell module backed by [Sxl.Core 0.3.0](https://www.nuget.org/packages/Sxl.Core/0.3.0), implementing [SXL core 0.3](https://github.com/sxl-lang/sxl/blob/9d9ffb9158f37a75793d0b58e81ef356cbae946d/spec/core-0.3.md). This adds PowerShell conversion and cmdlets, not a second SXL parser.
 
 **Published:** [SXL 0.3.0](https://www.powershellgallery.com/packages/SXL/0.3.0). Requires PowerShell 7.4+ and the .NET 8 SDK to build. Windows PowerShell 5.1 is not supported.
 
@@ -37,7 +37,7 @@ The built module contains SXL.PowerShell.dll, Sxl.Core.dll and a manifest. A con
 | --- | --- |
 | ConvertTo-Sxl | Serializes pipeline input as one document. Multiple records become an array; use -AsArray for a singleton array or -NoTables to disable tables; -Canonical selects Profile 1. |
 | ConvertFrom-Sxl | Deserializes into PowerShell objects. Top-level arrays enumerate by default; use -NoEnumerate to retain the array and -AsHashtable for case-sensitive keys. |
-| Test-Sxl | Returns Boolean syntax validity. |
+| Test-Sxl | Returns Boolean syntax validity within configured SDK resource limits; not schema validation or authorization. |
 | Format-Sxl | Normalizes compact SXL by default; -Canonical selects Profile 1. |
 | Import-Sxl | Reads a UTF-8 file. Supports -AsHashtable and -NoEnumerate. |
 | Export-Sxl | Writes a UTF-8 file; refuses overwrite without -Force, supports -WhatIf and -Confirm; -Canonical writes canonical bytes. |
@@ -48,13 +48,14 @@ The built module contains SXL.PowerShell.dll, Sxl.Core.dll and a manifest. A con
 @([pscustomobject]@{id=1;name='Alice'},[pscustomobject]@{id=2;name='Bob'}) | ConvertTo-Sxl
 '{name:Alice}' | Test-Sxl
 '{"name":"Alice"}' | Format-Sxl
+# Windows service inventory example
 Get-Service | Select-Object Name,Status | Export-Sxl -Path ./services.sxl
 Import-Sxl -Path ./services.sxl
 ~~~
 
 ## Data model and security
 
-Ordinary SXL numbers use finite binary64; Core 0.3 additionally supports exact native integers and decimals. Integers outside ±9,007,199,254,740,991, nonfinite floats, and decimals losing significant digits on binary64 conversion are rejected. Convert unsupported values to strings to retain precision. Dates, times, GUIDs and enums become strings. Dictionaries with string keys and PSCustomObject note properties become objects; enumerables become arrays. Arbitrary CLR getters and script properties are not evaluated; for services or processes, use Select-Object.
+Ordinary SXL numbers use finite binary64; Core 0.3 additionally supports exact native integers and decimals. Ordinary CLR integral inputs (including BigInteger) outside ±9,007,199,254,740,991, nonfinite floats, and CLR decimals that fail the binary64 round-trip precision check are rejected. DateTime, DateTimeOffset, TimeSpan, GUIDs and enums become strings. These inputs are not automatically promoted to native values. To preserve exact native identity, parse explicit SXL tags into SxlNativeScalar wrappers; converting to strings preserves text only. See [native examples](docs/examples.md#native-values-030). Dictionaries with string keys and PSCustomObject note properties become objects; enumerables become arrays. Arbitrary CLR getters and script properties are not evaluated; for services or processes, use Select-Object.
 
 PSCustomObject properties are case-insensitive. To preserve keys differing only in case, deserialize with -AsHashtable; the resulting Hashtable uses case-sensitive comparisons. Cycles, nesting beyond 128 and more than 100,000 object nodes are rejected. Core 0.3 enforces a 16 MiB input-byte budget. Parsing SXL does not execute it, validate authorization, or establish authority.
 
@@ -73,9 +74,9 @@ Module version 0.3.0, bundled Sxl.Core version 0.3.0 and specification version 0
 
 ## Release process
 
-A version tag matching `module/SXL.psd1` (such as `vNEXT` (replace with the approved unpublished version)) triggers `.github/workflows/publish.yml`. It verifies the tag commit belongs to main and runs tests on Windows, Ubuntu and macOS before uploading the Linux-built module for publication. The publish job uses the protected GitHub environment `release` and an Actions secret named `PSGALLERY_API_KEY`. The PowerShell Gallery uses an API key; do not commit it. Configure the environment to allow only protected version tags and require manual approval where possible. Confirm that the `SXL` Gallery package name is available and controlled by the intended publisher before tagging. Do not reuse a published version.
+After explicit owner authorization, a version tag matching `module/SXL.psd1` (such as `vNEXT` (replace with the approved unpublished version)) triggers `.github/workflows/publish.yml`. It verifies the tag commit belongs to main and runs tests on Windows, Ubuntu and macOS before uploading the Linux-built module for publication. The publish job uses the protected GitHub environment `release` and an Actions secret named `PSGALLERY_API_KEY`. The PowerShell Gallery uses an API key; do not commit it. Configure the environment to allow only protected version tags and require manual approval where possible. Confirm that the `SXL` Gallery package name is available and controlled by the intended publisher before tagging. Do not reuse a published version.
 
-Version 0.3.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48668883857) and verified by [public installation smoke tests](https://github.com/sxl-lang/sxl-powershell/actions/runs/48669412206) on Windows, Linux and macOS. [Main CI](https://github.com/sxl-lang/sxl-powershell/actions/runs/48668298238) also passed. Version 0.2.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48542487871). Version 0.1.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48372155585). Future releases require owner approval. The public installation smoke workflow tests the released package independently of source builds. For 0.3.0, run it only after owner-authorized publication; it installs the exact version and verifies bundled Core, native identity and canonical bytes. Licensed under [Apache-2.0](LICENSE).
+Version 0.3.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48668883857) and verified by [public installation smoke tests](https://github.com/sxl-lang/sxl-powershell/actions/runs/48669412206) on Windows, Linux and macOS. [Main CI](https://github.com/sxl-lang/sxl-powershell/actions/runs/48668298238) also passed. Version 0.2.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48542487871). Version 0.1.0 was published by the [release workflow](https://github.com/sxl-lang/sxl-powershell/actions/runs/48372155585). Future releases require owner approval. The public installation smoke workflow tests the released package independently of source builds. For a new version, run it after owner-authorized publication; it installs the exact version and verifies bundled Core, native identity and canonical bytes. Licensed under [Apache-2.0](LICENSE).
 
 ## Canonical encoding
 

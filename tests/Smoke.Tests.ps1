@@ -89,4 +89,19 @@ try {
 $rejected = $false
 try { $null = 1..100000 | ConvertTo-Sxl -ErrorAction Stop } catch { $rejected = $_.Exception.Message -match 'MaxPipelineRecords' }
 Assert $rejected 'pipeline record limit'
+# Documented native object and CLR mapping examples.
+$profile = 'sxl-core-0.3-canonical-1'
+$source = '{id:@int(9007199254740993),cost:@decimal(12.50),date:@date("2024-02-29")}'
+$nativeObject = ConvertFrom-Sxl $source -AsHashtable
+$expected = '{cost:@decimal(12.5),date:@date("2024-02-29"),id:@int(9007199254740993)}'
+Assert ((ConvertTo-Sxl -InputObject $nativeObject -CanonicalProfile $profile) -ceq $expected) 'documented native canonical object'
+Assert ((ConvertTo-Sxl -InputObject ([decimal]12.5)) -ceq '12.5') 'ordinary CLR decimal'
+$exact = ConvertFrom-Sxl '@decimal(12.50)'
+Assert ($exact.Kind -ceq 'decimal' -and $exact.Payload -ceq '12.5') 'documented native wrapper'
+Assert ((ConvertTo-Sxl -InputObject $exact) -ceq '@decimal(12.5)') 'documented native decimal'
+$nativePath = Join-Path ([IO.Path]::GetTempPath()) ("sxl-doc-" + [guid]::NewGuid() + ".sxl")
+try {
+    Export-Sxl -InputObject $nativeObject -Path $nativePath -CanonicalProfile $profile -Confirm:$false
+    Assert ([Convert]::ToHexString([IO.File]::ReadAllBytes($nativePath)) -ceq [Convert]::ToHexString([Text.Encoding]::UTF8.GetBytes($expected))) 'documented canonical export bytes'
+} finally { Remove-Item -LiteralPath $nativePath -ErrorAction SilentlyContinue }
 Write-Host 'PowerShell module smoke tests passed.'
